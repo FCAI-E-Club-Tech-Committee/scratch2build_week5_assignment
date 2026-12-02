@@ -26,8 +26,19 @@ const STORAGE_KEY = "s2b_w5_activity_records";
  * - Wrap JSON.parse() in try/catch; if corrupted or not an Array, return [].
  */
 function getAllItems() {
-  // TODO: Implement safe retrieval from localStorage
-  return [];
+  try {
+    const storedData = window.localStorage.getItem(STORAGE_KEY);
+
+    if (storedData === null) {
+      return [];
+    }
+
+    const items = JSON.parse(storedData);
+
+    return Array.isArray(items) ? items : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -37,16 +48,36 @@ function getAllItems() {
  * - Save updated array via JSON.stringify() and return the newly created record object.
  */
 function createItem({ title, category, status = "open" }) {
-  // TODO: Validate inputs, build record object, save to localStorage, and return new item
-  throw new Error("createItem() is not implemented yet.");
+  if (typeof title !== "string" || !title.trim()) {
+    throw new Error("Title must be a non-empty string.");
+  }
+
+  if (typeof category !== "string" || !category.trim()) {
+    throw new Error("Category must be a non-empty string.");
+  }
+
+  const items = getAllItems();
+
+  const newItem = {
+    id: `rec_${Date.now()}`,
+    title: title.trim(),
+    category: category.trim(),
+    status,
+    createdAt: new Date().toISOString()
+  };
+
+  items.push(newItem);
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+
+  return newItem;
 }
 
 /**
  * 3. Find and return a single record matching `id`, or `null` if not found.
  */
 function getItemById(id) {
-  // TODO: Search getAllItems() for matching id
-  return null;
+  return getAllItems().find(item => item.id === id) ?? null;
 }
 
 /**
@@ -55,8 +86,29 @@ function getItemById(id) {
  * - Merge updates without overwriting `id` or `createdAt`, save to localStorage, and return updated record.
  */
 function updateItem(id, updates) {
-  // TODO: Find item by id, merge updates, persist updated array, and return updated item
-  return null;
+  const items = getAllItems();
+  const index = items.findIndex(item => item.id === id);
+
+  if (index === -1) {
+    return null;
+  }
+
+  const allowedUpdates = {};
+
+  for (const key of ["title", "category", "status"]) {
+    if (Object.prototype.hasOwnProperty.call(updates, key)) {
+      allowedUpdates[key] = updates[key];
+    }
+  }
+
+  items[index] = {
+    ...items[index],
+    ...allowedUpdates
+  };
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+
+  return items[index];
 }
 
 /**
@@ -65,16 +117,23 @@ function updateItem(id, updates) {
  * - Return true if a record was removed, or false if id was not found.
  */
 function deleteItem(id) {
-  // TODO: Remove matching item, save to localStorage, and return boolean result
-  return false;
+  const items = getAllItems();
+  const filteredItems = items.filter(item => item.id !== id);
+
+  if (filteredItems.length === items.length) {
+    return false;
+  }
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(filteredItems));
+
+  return true;
 }
 
 /**
  * 6. Return a formatted (pretty-printed) JSON string of all stored records.
  */
 function exportJSON() {
-  // TODO: Return JSON.stringify(getAllItems(), null, 2)
-  return "[]";
+  return JSON.stringify(getAllItems(), null, 2);
 }
 
 /**
@@ -86,6 +145,42 @@ function exportJSON() {
  * - If valid, save to localStorage and return the imported array.
  */
 function importJSON(rawJsonString) {
-  // TODO: Parse, validate schema of every item, save if valid, or throw Error
-  throw new Error("importJSON() is not implemented yet.");
+  let items;
+
+  try {
+    items = JSON.parse(rawJsonString);
+  } catch {
+    throw new Error("Invalid JSON.");
+  }
+
+  if (
+    !Array.isArray(items) ||
+    !items.every(item =>
+      item !== null &&
+      typeof item === "object" &&
+      !Array.isArray(item) &&
+      typeof item.id === "string" &&
+      item.id.trim() !== "" &&
+      typeof item.title === "string" &&
+      item.title.trim() !== "" &&
+      typeof item.category === "string" &&
+      item.category.trim() !== ""
+    )
+  ) {
+    throw new Error("Invalid activity records.");
+  }
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+
+  return items;
 }
+
+export {
+  getAllItems,
+  createItem,
+  getItemById,
+  updateItem,
+  deleteItem,
+  exportJSON,
+  importJSON
+};
