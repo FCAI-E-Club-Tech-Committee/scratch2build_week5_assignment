@@ -19,6 +19,15 @@
  */
 
 const STORAGE_KEY = "s2b_w5_activity_records";
+const VALID_STATUSES = ["open", "in_progress", "completed"];
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function saveItems(items) {
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+}
 
 /**
  * 1. Read and parse all records from localStorage safely.
@@ -27,7 +36,16 @@ const STORAGE_KEY = "s2b_w5_activity_records";
  */
 function getAllItems() {
   // TODO: Implement safe retrieval from localStorage
-  return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return [];
+
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.warn("Could not read stored records:", error);
+    return [];
+  }
 }
 
 /**
@@ -38,7 +56,34 @@ function getAllItems() {
  */
 function createItem({ title, category, status = "open" }) {
   // TODO: Validate inputs, build record object, save to localStorage, and return new item
-  throw new Error("createItem() is not implemented yet.");
+  if (!isNonEmptyString(title)) {
+    throw new Error("Title must be a non-empty string.");
+  }
+  if (!isNonEmptyString(category)) {
+    throw new Error("Category must be a non-empty string.");
+  }
+  if (!VALID_STATUSES.includes(status)) {
+    throw new Error(`Status must be one of: ${VALID_STATUSES.join(", ")}.`);
+  }
+
+  const items = getAllItems();
+
+  let timestamp = Date.now();
+  while (items.some((item) => item?.id === `rec_${timestamp}`)) {
+    timestamp++;
+  }
+
+  const newItem = {
+    id: `rec_${timestamp}`,
+    title: title.trim(),
+    category: category.trim(),
+    status,
+    createdAt: new Date().toISOString(),
+  };
+
+  items.push(newItem);
+  saveItems(items);
+  return newItem;
 }
 
 /**
@@ -46,7 +91,7 @@ function createItem({ title, category, status = "open" }) {
  */
 function getItemById(id) {
   // TODO: Search getAllItems() for matching id
-  return null;
+  return getAllItems().find((item) => item?.id === id) ?? null;
 }
 
 /**
@@ -56,7 +101,33 @@ function getItemById(id) {
  */
 function updateItem(id, updates) {
   // TODO: Find item by id, merge updates, persist updated array, and return updated item
-  return null;
+  const items = getAllItems();
+  const index = items.findIndex((item) => item?.id === id);
+  if (index === -1) return null;
+
+  const updated = {
+    ...items[index],
+    ...updates,
+    id: items[index].id,
+    createdAt: items[index].createdAt,
+  };
+
+  if (!isNonEmptyString(updated.title)) {
+    throw new Error("Title must be a non-empty string.");
+  }
+  if (!isNonEmptyString(updated.category)) {
+    throw new Error("Category must be a non-empty string.");
+  }
+  if (updates && "status" in updates && !VALID_STATUSES.includes(updates.status)) {
+    throw new Error(`Status must be one of: ${VALID_STATUSES.join(", ")}.`);
+  }
+
+  updated.title = updated.title.trim();
+  updated.category = updated.category.trim();
+
+  items[index] = updated;
+  saveItems(items);
+  return updated;
 }
 
 /**
@@ -66,7 +137,12 @@ function updateItem(id, updates) {
  */
 function deleteItem(id) {
   // TODO: Remove matching item, save to localStorage, and return boolean result
-  return false;
+  const items = getAllItems();
+  const remaining = items.filter((item) => item?.id !== id);
+  if (remaining.length === items.length) return false;
+
+  saveItems(remaining);
+  return true;
 }
 
 /**
@@ -74,7 +150,7 @@ function deleteItem(id) {
  */
 function exportJSON() {
   // TODO: Return JSON.stringify(getAllItems(), null, 2)
-  return "[]";
+  return JSON.stringify(getAllItems(), null, 2);
 }
 
 /**
@@ -87,5 +163,30 @@ function exportJSON() {
  */
 function importJSON(rawJsonString) {
   // TODO: Parse, validate schema of every item, save if valid, or throw Error
-  throw new Error("importJSON() is not implemented yet.");
+  let parsed;
+  try {
+    parsed = JSON.parse(rawJsonString);
+  } catch (error) {
+    throw new Error("Import failed: invalid JSON.");
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error("Import failed: data must be an array.");
+  }
+
+  const allValid = parsed.every(
+    (item) =>
+      item !== null &&
+      typeof item === "object" &&
+      isNonEmptyString(item.id) &&
+      isNonEmptyString(item.title) &&
+      isNonEmptyString(item.category)
+  );
+
+  if (!allValid) {
+    throw new Error("Import failed: every record needs a non-empty id, title, and category.");
+  }
+
+  saveItems(parsed);
+  return parsed;
 }
