@@ -27,7 +27,24 @@ const STORAGE_KEY = "s2b_w5_activity_records";
  */
 function getAllItems() {
   // TODO: Implement safe retrieval from localStorage
-  return [];
+
+  try
+  {
+    const raw = localStorage.getItem(STORAGE_KEY);
+
+    if (raw === null)
+      {
+        return [];
+      }
+
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)? parsed : [];
+  }
+
+  catch (error)
+  {
+    return [];
+  }
 }
 
 /**
@@ -38,7 +55,29 @@ function getAllItems() {
  */
 function createItem({ title, category, status = "open" }) {
   // TODO: Validate inputs, build record object, save to localStorage, and return new item
-  throw new Error("createItem() is not implemented yet.");
+  
+  const newItem = {
+    id: Date.now().toString(),
+    title: title.trim(),
+    category: category.trim(),
+    status: status,
+    createdAt: new Date().toISOString()
+  };
+
+  const allItems = getAllItems();
+  allItems.push(newItem);
+
+  try
+  {
+    console.log(localStorage.setItem(STORAGE_KEY, JSON.stringify(allItems)));
+  }
+
+  catch (error)
+  {
+    throw new Error("createItem() is not implemented yet.");
+  }
+
+  return newItem;
 }
 
 /**
@@ -46,7 +85,11 @@ function createItem({ title, category, status = "open" }) {
  */
 function getItemById(id) {
   // TODO: Search getAllItems() for matching id
-  return null;
+
+  const items = getAllItems();
+  const found = items.find((item) => item.id === id);
+
+  return found || null;
 }
 
 /**
@@ -56,7 +99,25 @@ function getItemById(id) {
  */
 function updateItem(id, updates) {
   // TODO: Find item by id, merge updates, persist updated array, and return updated item
-  return null;
+
+  const items = getAllItems();
+  const index = items.findIndex((item) => item.id === id);
+
+  const item = items[index];
+
+  if (updates.title) {
+    item.title = updates.title;
+  }
+  if (updates.category) {
+    item.category = updates.category;
+  }
+  if (updates.status) {
+    item.status = updates.status;
+  }
+
+  console.log(localStorage.setItem(STORAGE_KEY, JSON.stringify(items)));
+  return item;
+
 }
 
 /**
@@ -66,7 +127,17 @@ function updateItem(id, updates) {
  */
 function deleteItem(id) {
   // TODO: Remove matching item, save to localStorage, and return boolean result
-  return false;
+
+  const items = getAllItems();
+  const newItems = items.filter((item) => item.id !== id);
+
+  if (newItems.length === items.length)
+  {
+    return false;
+  }
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems));
+  return true;
 }
 
 /**
@@ -74,7 +145,9 @@ function deleteItem(id) {
  */
 function exportJSON() {
   // TODO: Return JSON.stringify(getAllItems(), null, 2)
-  return "[]";
+
+  const items = getAllItems();
+  return JSON.stringify(items, null, 2);
 }
 
 /**
@@ -87,5 +160,49 @@ function exportJSON() {
  */
 function importJSON(rawJsonString) {
   // TODO: Parse, validate schema of every item, save if valid, or throw Error
-  throw new Error("importJSON() is not implemented yet.");
+
+  let items;
+
+  try
+  {
+    items = JSON.parse(rawJsonString);
+  }
+  
+  catch (error)
+  {
+    throw new Error("Invalid JSON string");
+  }
+
+  if (!Array.isArray(items) || items.length === 0)
+  {
+    throw new Error("JSON must be a non-empty array");
+  }
+
+  for (let i = 0; i < items.length; i++)  
+  {
+    const item = items[i];
+
+    if (!item || typeof item !== "object")
+    {
+      throw new Error("Invalid item in array");
+    }
+
+    if (typeof item.id !== "string" || item.id.trim() === "")
+    {
+      throw new Error("Item id must be a non-empty string");
+    }
+
+    if (typeof item.title !== "string" || item.title.trim() === "")
+    {
+      throw new Error("Item title must be a non-empty string");
+    }
+
+    if (typeof item.category !== "string" || item.category.trim() === "")
+    {
+      throw new Error("Item category must be a non-empty string");
+    }
+  }
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  return items;
 }
