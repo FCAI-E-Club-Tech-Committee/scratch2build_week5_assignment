@@ -27,7 +27,16 @@ const STORAGE_KEY = "s2b_w5_activity_records";
  */
 function getAllItems() {
   // TODO: Implement safe retrieval from localStorage
-  return [];
+  try {
+        const data = localStorage.getItem(STORAGE_KEY);
+        if (!data) {
+            return [];
+        }
+        const parsed = JSON.parse(data);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        return [];
+  }
 }
 
 /**
@@ -38,7 +47,27 @@ function getAllItems() {
  */
 function createItem({ title, category, status = "open" }) {
   // TODO: Validate inputs, build record object, save to localStorage, and return new item
-  throw new Error("createItem() is not implemented yet.");
+  if (typeof title !== "string" || !title.trim()) {
+        throw new Error("Title must be a non-empty string.");
+    }
+
+    if (typeof category !== "string" || !category.trim()) {
+        throw new Error("Category must be a non-empty string.");
+    }
+
+    const newItem = {
+        id: `rec_${Date.now()}`,
+        title: title.trim(),
+        category: category.trim(),
+        status,
+        createdAt: new Date().toISOString()
+    };
+
+    const items = getAllItems();
+    items.push(newItem);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+
+    return newItem;
 }
 
 /**
@@ -46,7 +75,8 @@ function createItem({ title, category, status = "open" }) {
  */
 function getItemById(id) {
   // TODO: Search getAllItems() for matching id
-  return null;
+  const items = getAllItems();
+  return items.find(item => item.id === id) || null;
 }
 
 /**
@@ -56,7 +86,34 @@ function getItemById(id) {
  */
 function updateItem(id, updates) {
   // TODO: Find item by id, merge updates, persist updated array, and return updated item
-  return null;
+  const items = getAllItems();
+  const index = items.findIndex(item => item.id === id);
+  
+  if (index === -1) {
+        return null;
+    }
+    const allowedFields = ["title", "category", "status"];
+    const updatedFields = {};
+
+    for (const field of allowedFields) {
+        if (Object.hasOwn(updates, field)) {
+            if (
+                typeof updates[field] !== "string" ||
+                !updates[field].trim()
+            ) {
+                throw new Error(`${field} must be a non-empty string.`);
+            }
+            updatedFields[field] = updates[field].trim();
+        }
+    }
+
+    items[index] = {
+        ...items[index],
+        ...updatedFields
+    };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    return items[index];
 }
 
 /**
@@ -66,7 +123,17 @@ function updateItem(id, updates) {
  */
 function deleteItem(id) {
   // TODO: Remove matching item, save to localStorage, and return boolean result
-  return false;
+  const items = getAllItems();
+  const index = items.findIndex(item => item.id === id);
+
+  if (updateItem.length === items.length) {
+        return false;
+    }
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updateItem));
+
+    return true;
+
 }
 
 /**
@@ -74,7 +141,7 @@ function deleteItem(id) {
  */
 function exportJSON() {
   // TODO: Return JSON.stringify(getAllItems(), null, 2)
-  return "[]";
+  return JSON.stringify(getAllItems(), null, 2);
 }
 
 /**
@@ -87,5 +154,39 @@ function exportJSON() {
  */
 function importJSON(rawJsonString) {
   // TODO: Parse, validate schema of every item, save if valid, or throw Error
-  throw new Error("importJSON() is not implemented yet.");
+  try {
+        const importedItems = JSON.parse(rawJsonString);
+
+        if (
+            !Array.isArray(importedItems) ||
+            importedItems.length === 0
+        ) {
+            return false;
+        }
+
+        const isValid = importedItems.every(item =>
+            item !== null &&
+            typeof item === "object" &&
+            !Array.isArray(item) &&
+            typeof item.id === "string" &&
+            item.id.trim() !== "" &&
+            typeof item.title === "string" &&
+            item.title.trim() !== "" &&
+            typeof item.category === "string" &&
+            item.category.trim() !== ""
+        );
+
+        if (!isValid) {
+            return false;
+        }
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(importedItems)
+        );
+
+        return true;
+    } catch (error) {
+        return false;
+    }
 }
