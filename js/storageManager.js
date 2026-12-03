@@ -27,9 +27,21 @@ const STORAGE_KEY = "s2b_w5_activity_records";
  */
 function getAllItems() {
   // TODO: Implement safe retrieval from localStorage
-  return [];
+try {
+    const data = localStorage.getItem(STORAGE_KEY);
+    if (data === null) {
+      return [];
+    }
+    const parsedData = JSON.parse(data);
+    if (Array.isArray(parsedData)) {
+      return parsedData;
+    } else {
+      return [];
+    }
+  } catch (err) {
+    return [];
+  }
 }
-
 /**
  * 2. Create a new activity record, prepend or append it, and persist to localStorage.
  * - Validate that title and category are non-empty strings (throw Error if invalid).
@@ -38,15 +50,37 @@ function getAllItems() {
  */
 function createItem({ title, category, status = "open" }) {
   // TODO: Validate inputs, build record object, save to localStorage, and return new item
-  throw new Error("createItem() is not implemented yet.");
-}
+if (!title || typeof title !== "string" || title.trim() === "") {
+    throw new Error("Title is required");
+  }
+  if (!category || typeof category !== "string" || category.trim() === "") {
+    throw new Error("Category is required");
+  }
 
+  const newItem = {
+    id: `rec_${Date.now()}`,
+    title: title.trim(),
+    category: category.trim(),
+    status: status || "open",
+    createdAt: new Date().toISOString()
+  };
+
+  const items = getAllItems();
+  items.push(newItem);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+
+  return newItem;
+}
 /**
  * 3. Find and return a single record matching `id`, or `null` if not found.
  */
 function getItemById(id) {
   // TODO: Search getAllItems() for matching id
-  return null;
+const items = getAllItems();
+  const found = items.find(function (item) {
+    return item.id === id;
+  });
+  return found || null;
 }
 
 /**
@@ -56,9 +90,27 @@ function getItemById(id) {
  */
 function updateItem(id, updates) {
   // TODO: Find item by id, merge updates, persist updated array, and return updated item
-  return null;
-}
+const items = getAllItems();
+  const index = items.findIndex(function (item) {
+    return item.id === id;
+  });
 
+  if (index === -1) {
+    return null;
+  }
+
+  if (updates.title !== undefined) {
+    items[index].title = updates.title.trim();
+  }
+  if (updates.category !== undefined) {
+    items[index].category = updates.category.trim();
+  }
+  if (updates.status !== undefined) {
+    items[index].status = updates.status;
+  }
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  re
 /**
  * 5. Delete a record by `id`.
  * - Persist the filtered array to localStorage.
@@ -66,7 +118,17 @@ function updateItem(id, updates) {
  */
 function deleteItem(id) {
   // TODO: Remove matching item, save to localStorage, and return boolean result
-  return false;
+const items = getAllItems();
+  const newItems = items.filter(function (item) {
+    return item.id !== id;
+  });
+
+  if (newItems.length === items.length) {
+    return false;
+  }
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems));
+  return true;
 }
 
 /**
@@ -74,9 +136,9 @@ function deleteItem(id) {
  */
 function exportJSON() {
   // TODO: Return JSON.stringify(getAllItems(), null, 2)
-  return "[]";
+const items = getAllItems();
+  return JSON.stringify(items, null, 2);
 }
-
 /**
  * 7. Parse `rawJsonString` and safely replace stored records ONLY IF valid.
  * - Must parse inside try/catch.
@@ -87,5 +149,30 @@ function exportJSON() {
  */
 function importJSON(rawJsonString) {
   // TODO: Parse, validate schema of every item, save if valid, or throw Error
-  throw new Error("importJSON() is not implemented yet.");
+let parsed;
+  try {
+    parsed = JSON.parse(rawJsonString);
+  } catch (err) {
+    throw new Error("Invalid JSON format");
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error("Data must be an array");
+  }
+
+  for (let i = 0; i < parsed.length; i++) {
+    const item = parsed[i];
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof item.id !== "string" ||
+      typeof item.title !== "string" ||
+      typeof item.category !== "string"
+    ) {
+      throw new Error("Invalid item schema");
+    }
+  }
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+  return parsed;
 }
