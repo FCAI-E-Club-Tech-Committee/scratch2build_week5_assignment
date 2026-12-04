@@ -1,91 +1,122 @@
-/**
- * Scratch2Build — Week 5 Assignment #5
- * File: js/storageManager.js
- *
- * INSTRUCTIONS:
- * Implement all 7 functions below using window.localStorage, JSON.stringify(),
- * JSON.parse(), and defensive try / catch blocks.
- *
- * Storage Key: "s2b_w5_activity_records"
- *
- * Record Schema:
- * {
- *   id: string,        // e.g., "rec_1733150000000"
- *   title: string,     // non-empty trimmed string
- *   category: string,  // non-empty trimmed string
- *   status: string,    // "open" | "in_progress" | "completed"
- *   createdAt: string  // ISO timestamp: new Date().toISOString()
- * }
- */
-
 const STORAGE_KEY = "s2b_w5_activity_records";
+const ALLOWED_STATUSES = ["open", "in_progress", "completed", "closed"];
 
-/**
- * 1. Read and parse all records from localStorage safely.
- * - If key does not exist (null), return [].
- * - Wrap JSON.parse() in try/catch; if corrupted or not an Array, return [].
- */
+// Save the array to localStorage (it only stores strings, so we use JSON.stringify)
+function saveItems(items) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+}
+
+// 1) Get all items. Returns [] if storage is empty or broken
 function getAllItems() {
-  // TODO: Implement safe retrieval from localStorage
-  return [];
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    return [];
+  }
 }
 
-/**
- * 2. Create a new activity record, prepend or append it, and persist to localStorage.
- * - Validate that title and category are non-empty strings (throw Error if invalid).
- * - Generate a unique string id (e.g., `rec_${Date.now()}`) and ISO createdAt timestamp.
- * - Save updated array via JSON.stringify() and return the newly created record object.
- */
+// 2) Create a new item
 function createItem({ title, category, status = "open" }) {
-  // TODO: Validate inputs, build record object, save to localStorage, and return new item
-  throw new Error("createItem() is not implemented yet.");
+  if (typeof title !== "string" || title.trim() === "") {
+    throw new Error("Title is required.");
+  }
+  if (typeof category !== "string" || category.trim() === "") {
+    throw new Error("Category is required.");
+  }
+  if (!ALLOWED_STATUSES.includes(status)) {
+    throw new Error("Invalid status.");
+  }
+
+  const newItem = {
+    id: Date.now().toString(),
+    title: title.trim(),
+    category: category.trim(),
+    status: status,
+    createdAt: new Date().toISOString(),
+  };
+
+  const items = getAllItems();
+  items.push(newItem);
+  saveItems(items);
+  return newItem;
 }
 
-/**
- * 3. Find and return a single record matching `id`, or `null` if not found.
- */
+// 3) Find one item by id
 function getItemById(id) {
-  // TODO: Search getAllItems() for matching id
-  return null;
+  return getAllItems().find((item) => item.id === id) || null;
 }
 
-/**
- * 4. Update an existing record by `id` with fields from `updates` (e.g., { title, category, status }).
- * - If id is not found, return null.
- * - Merge updates without overwriting `id` or `createdAt`, save to localStorage, and return updated record.
- */
-function updateItem(id, updates) {
-  // TODO: Find item by id, merge updates, persist updated array, and return updated item
-  return null;
+// 4) Update title, category and status only
+function updateItem(id, updates = {}) {
+  const items = getAllItems();
+  const item = items.find((item) => item.id === id);
+  if (!item) return null;
+
+  if (updates.title !== undefined) {
+    if (typeof updates.title !== "string" || updates.title.trim() === "") {
+      throw new Error("Title is required.");
+    }
+    item.title = updates.title.trim();
+  }
+  if (updates.category !== undefined) {
+    if (typeof updates.category !== "string" || updates.category.trim() === "") {
+      throw new Error("Category is required.");
+    }
+    item.category = updates.category.trim();
+  }
+  if (updates.status !== undefined) {
+    if (!ALLOWED_STATUSES.includes(updates.status)) {
+      throw new Error("Invalid status.");
+    }
+    item.status = updates.status;
+  }
+
+  saveItems(items);
+  return item;
 }
 
-/**
- * 5. Delete a record by `id`.
- * - Persist the filtered array to localStorage.
- * - Return true if a record was removed, or false if id was not found.
- */
+// 5) Delete an item
 function deleteItem(id) {
-  // TODO: Remove matching item, save to localStorage, and return boolean result
-  return false;
+  const items = getAllItems();
+  const remaining = items.filter((item) => item.id !== id);
+  if (remaining.length === items.length) return false;
+
+  saveItems(remaining);
+  return true;
 }
 
-/**
- * 6. Return a formatted (pretty-printed) JSON string of all stored records.
- */
+// 6) Export all items as formatted JSON text
 function exportJSON() {
-  // TODO: Return JSON.stringify(getAllItems(), null, 2)
-  return "[]";
+  return JSON.stringify(getAllItems(), null, 2);
 }
 
-/**
- * 7. Parse `rawJsonString` and safely replace stored records ONLY IF valid.
- * - Must parse inside try/catch.
- * - Parsed value MUST be an Array where every element is a non-null object
- *   with non-empty string `id`, `title`, and `category` fields.
- * - If invalid, throw an Error WITHOUT modifying existing localStorage data!
- * - If valid, save to localStorage and return the imported array.
- */
+// 7) Import items from JSON text (only saves if everything is valid)
 function importJSON(rawJsonString) {
-  // TODO: Parse, validate schema of every item, save if valid, or throw Error
-  throw new Error("importJSON() is not implemented yet.");
+  let data;
+  try {
+    data = JSON.parse(rawJsonString);
+  } catch (error) {
+    throw new Error("Invalid JSON.");
+  }
+
+  const isValid =
+    Array.isArray(data) &&
+    data.length > 0 &&
+    data.every(
+      (item) =>
+        item &&
+        typeof item.id === "string" &&
+        typeof item.title === "string" &&
+        item.title.trim() !== "" &&
+        typeof item.category === "string" &&
+        item.category.trim() !== ""
+    );
+
+  if (!isValid) {
+    throw new Error("JSON must be a non-empty array of valid records.");
+  }
+
+  saveItems(data);
+  return data;
 }
